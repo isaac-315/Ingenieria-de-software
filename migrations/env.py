@@ -7,6 +7,7 @@ from alembic import context
 
 from app.persistence.database import Base, settings
 from app.persistence.configuracion import models
+from app.persistence.proveedores import models as proveedores_models
 
 
 config = context.config
