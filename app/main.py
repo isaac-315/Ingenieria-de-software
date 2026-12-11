@@ -4,7 +4,11 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from app.persistence.database import engine
 from app.domain.proveedores.proveedor import ProveedorNoEncontrado, RucDuplicado
+from app.domain.proveedores.pedido import ConflictoPedido, PedidoNoEncontrado
 from app.presentation.proveedores.rutas import router as proveedores_router
+from app.presentation.proveedores.rutas_pedidos import router as pedidos_router
+from app.domain.inventario.reglas import ErrorInventario
+from app.presentation.inventario.rutas import router as inventario_router
 
 
 app = FastAPI(
@@ -15,6 +19,23 @@ app = FastAPI(
 
 
 app.include_router(proveedores_router)
+app.include_router(pedidos_router)
+app.include_router(inventario_router)
+
+
+@app.exception_handler(ErrorInventario)
+def error_inventario(request: Request, error: ErrorInventario):
+    return JSONResponse(status_code=error.estado, content={"detail": str(error)})
+
+
+@app.exception_handler(PedidoNoEncontrado)
+def pedido_no_encontrado(request: Request, error: PedidoNoEncontrado):
+    return JSONResponse(status_code=404, content={"detail": str(error)})
+
+
+@app.exception_handler(ConflictoPedido)
+def conflicto_pedido(request: Request, error: ConflictoPedido):
+    return JSONResponse(status_code=409, content={"detail": str(error)})
 
 
 @app.exception_handler(ProveedorNoEncontrado)
