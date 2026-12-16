@@ -20,7 +20,7 @@ def hash_clave(clave, sal=None):
     return f"scrypt${sal}${resultado.hex()}"
 
 
-def autenticar(credenciales: HTTPBasicCredentials = Depends(basic), db: Session = Depends(get_db)):
+def _verificar_usuario(credenciales: HTTPBasicCredentials, db: Session) -> UsuarioModel:
     usuario = db.scalar(select(UsuarioModel).where(UsuarioModel.correo == credenciales.username))
     valido = False
     if usuario and usuario.activo and usuario.perfil.activo:
@@ -32,9 +32,26 @@ def autenticar(credenciales: HTTPBasicCredentials = Depends(basic), db: Session 
                 pass
     if not valido:
         raise HTTPException(401, "Credenciales inválidas", headers={"WWW-Authenticate": "Basic"})
-    if usuario.perfil.nombre.casefold() not in {"administrador", "encargado de bodega"}:
-        raise HTTPException(403, "Acceso no autorizado")
     return usuario
+
+
+def requerir_perfiles(*perfiles: str):
+    permitidos = {perfil.casefold() for perfil in perfiles}
+
+    def dependencia(
+        credenciales: HTTPBasicCredentials = Depends(basic),
+        db: Session = Depends(get_db),
+    ):
+        usuario = _verificar_usuario(credenciales, db)
+        if usuario.perfil.nombre.casefold() not in permitidos:
+            raise HTTPException(403, "Acceso no autorizado")
+        return usuario
+
+    return dependencia
+
+
+autenticar = requerir_perfiles("Administrador", "Encargado de bodega")
+autenticar_ventas = requerir_perfiles("Administrador", "Cajero")
 
 
 def es_administrador(usuario):
