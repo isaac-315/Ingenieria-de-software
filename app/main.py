@@ -13,6 +13,12 @@ from app.domain.clientes.reglas import ErrorCliente
 from app.presentation.clientes.rutas import router as clientes_router
 from app.domain.ventas.reglas import ErrorVenta
 from app.presentation.ventas.rutas import router as ventas_router
+from app.domain.caja.reglas import ErrorCaja
+from app.presentation.caja.rutas import router as caja_router
+from app.domain.configuracion.reglas import ErrorConfiguracion
+from app.presentation.configuracion.rutas import router as configuracion_router
+from app.domain.reportes.reglas import ErrorReporte
+from app.presentation.reportes.rutas import router as reportes_router
 
 
 app = FastAPI(
@@ -27,6 +33,16 @@ app.include_router(pedidos_router)
 app.include_router(inventario_router)
 app.include_router(clientes_router)
 app.include_router(ventas_router)
+app.include_router(caja_router)
+app.include_router(configuracion_router)
+app.include_router(reportes_router)
+
+
+@app.exception_handler(ErrorCaja)
+@app.exception_handler(ErrorConfiguracion)
+@app.exception_handler(ErrorReporte)
+def error_de_negocio(request: Request, error: ErrorCaja | ErrorConfiguracion | ErrorReporte):
+    return JSONResponse(status_code=error.estado, content={"detail": str(error)})
 
 
 @app.exception_handler(ErrorCliente)

@@ -4,7 +4,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt
 
-from app.domain.ventas.reglas import EstadoVenta
+from app.domain.ventas.reglas import EstadoVenta, MetodoPago
 
 
 Cantidad = Annotated[Decimal, Field(gt=0, max_digits=15, decimal_places=3)]
@@ -22,7 +22,7 @@ class VentaEntrada(BaseModel):
 
     numero_comprobante: str | None = Field(default=None, min_length=1, max_length=40)
     cliente_id: PositiveInt | None = None
-    metodo_pago: str = Field(default="efectivo", min_length=1, max_length=30)
+    metodo_pago: MetodoPago = MetodoPago.EFECTIVO
     detalles: list[DetalleVentaEntrada] = Field(min_length=1, max_length=200)
 
 
@@ -43,6 +43,7 @@ class VentaSalida(BaseModel):
     numero_comprobante: str
     cliente_id: int | None
     usuario_id: int
+    sesion_caja_id: int | None
     fecha: datetime
     subtotal: Decimal
     iva: Decimal

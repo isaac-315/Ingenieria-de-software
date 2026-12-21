@@ -1,6 +1,7 @@
 from datetime import UTC, date, datetime
 from secrets import token_hex
 
+from app.application.caja.servicio import CajaServicio
 from app.application.inventario.servicio import InventarioServicio
 from app.domain.ventas.reglas import (
     ErrorVenta,
@@ -8,6 +9,7 @@ from app.domain.ventas.reglas import (
     calcular_subtotal_linea,
     calcular_totales,
 )
+from app.persistence.caja.repositorio import CajaRepositorio
 from app.persistence.clientes.repositorio import ClienteRepositorio
 from app.persistence.inventario.repositorio import InventarioRepositorio
 from app.persistence.ventas.models import DetalleVentaModel, VentaModel
@@ -35,6 +37,9 @@ class VentaServicio:
         else:
             numero_comprobante = f"VTA-{fecha:%Y%m%d%H%M%S}-{token_hex(3).upper()}"
 
+        caja = CajaServicio(CajaRepositorio(self.db))
+        sesion = caja.sesion_para_venta(usuario_id)
+
         inventario_repo = InventarioRepositorio(self.db)
         inventario_servicio = InventarioServicio(inventario_repo)
 
@@ -61,6 +66,7 @@ class VentaServicio:
             numero_comprobante=numero_comprobante,
             cliente_id=entrada.cliente_id,
             usuario_id=usuario_id,
+            sesion_caja_id=sesion.id,
             fecha=fecha,
             subtotal=subtotal,
             iva=iva,
@@ -70,6 +76,7 @@ class VentaServicio:
             detalles=detalles,
         )
         self.repo.guardar(venta)
+        caja.registrar_venta(sesion, venta)
 
         for detalle in detalles:
             inventario_servicio.registrar_venta_o_devolucion(
@@ -88,6 +95,8 @@ class VentaServicio:
             raise ErrorVenta("Venta no encontrada", 404)
         if venta.estado != EstadoVenta.COMPLETADA:
             raise ErrorVenta("La venta ya se encuentra anulada", 409)
+
+        CajaServicio(CajaRepositorio(self.db)).registrar_anulacion(venta, usuario_id)
 
         inventario_repo = InventarioRepositorio(self.db)
         inventario_servicio = InventarioServicio(inventario_repo)

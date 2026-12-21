@@ -11,6 +11,12 @@ class EstadoVenta(StrEnum):
     ANULADA = "anulada"
 
 
+class MetodoPago(StrEnum):
+    EFECTIVO = "efectivo"
+    TARJETA = "tarjeta"
+    TRANSFERENCIA = "transferencia"
+
+
 class ErrorVenta(Exception):
     def __init__(self, mensaje, estado=409):
         super().__init__(mensaje)

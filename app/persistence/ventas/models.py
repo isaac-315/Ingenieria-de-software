@@ -19,6 +19,9 @@ class VentaModel(Base):
     numero_comprobante: Mapped[str] = mapped_column(String(40))
     cliente_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("clientes.id"), index=True)
     usuario_id: Mapped[int] = mapped_column(Integer, ForeignKey("usuarios.id"), index=True)
+    sesion_caja_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("sesiones_caja.id"), index=True
+    )
     fecha: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     subtotal: Mapped[Decimal] = mapped_column(Numeric(14, 2))
     iva: Mapped[Decimal] = mapped_column(Numeric(14, 2))

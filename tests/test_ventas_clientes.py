@@ -53,6 +53,14 @@ class VentasClientesTest(unittest.TestCase):
         self.bodega = ("bodega@example.com", "clave-ficticia")
         self.cajero = ("cajero@example.com", "clave-ficticia")
 
+        # Toda venta exige que el cajero tenga una sesión de caja abierta
+        self.verificar(
+            self.api.post(
+                "/api/caja/sesiones", auth=self.cajero, json={"fondo_inicial": "50.00"}
+            ),
+            201,
+        )
+
         self.datos_cliente = {
             "identificacion": "0102030405",
             "nombres": "Ana Pérez",
