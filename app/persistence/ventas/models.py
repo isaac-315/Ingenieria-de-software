@@ -5,6 +5,7 @@ from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, Numeric, 
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.persistence.database import Base
+from app.persistence.ventas.comprobantes import ComprobanteModel
 
 
 class VentaModel(Base):
@@ -12,7 +13,9 @@ class VentaModel(Base):
     __table_args__ = (
         UniqueConstraint("numero_comprobante", name="uq_ventas_numero_comprobante"),
         CheckConstraint("subtotal >= 0 AND iva >= 0 AND total >= 0", name="ck_ventas_totales"),
-        CheckConstraint("estado IN ('completada', 'anulada')", name="ck_ventas_estado"),
+        CheckConstraint(
+            "estado IN ('en_espera', 'completada', 'cancelada', 'anulada')", name="ck_ventas_estado"
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -24,6 +27,7 @@ class VentaModel(Base):
     )
     fecha: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     subtotal: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    descuento: Mapped[Decimal] = mapped_column(Numeric(14, 2))
     iva: Mapped[Decimal] = mapped_column(Numeric(14, 2))
     total: Mapped[Decimal] = mapped_column(Numeric(14, 2))
     metodo_pago: Mapped[str] = mapped_column(String(30))
@@ -32,7 +36,10 @@ class VentaModel(Base):
     detalles: Mapped[list["DetalleVentaModel"]] = relationship(
         order_by="DetalleVentaModel.id",
         lazy="selectin",
+        cascade="all, delete-orphan",
     )
+    pagos: Mapped[list["PagoModel"]] = relationship(order_by="PagoModel.id", lazy="selectin")
+    factura: Mapped[ComprobanteModel | None] = relationship(viewonly=True, lazy="selectin")
 
 
 class DetalleVentaModel(Base):
@@ -49,4 +56,27 @@ class DetalleVentaModel(Base):
     producto_id: Mapped[int] = mapped_column(Integer, ForeignKey("productos.id"), index=True)
     cantidad: Mapped[Decimal] = mapped_column(Numeric(15, 3))
     precio_unitario: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    descuento: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    tarifa_iva: Mapped[Decimal] = mapped_column(Numeric(5, 2))
     subtotal: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+
+
+class PagoModel(Base):
+    """Nunca guarda el número completo de la tarjeta."""
+
+    __tablename__ = "pagos"
+    __table_args__ = (
+        CheckConstraint("valor >= 0 AND vuelto >= 0", name="ck_pagos_valor"),
+        CheckConstraint(
+            "metodo IN ('efectivo', 'tarjeta', 'transferencia')", name="ck_pagos_metodo"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    venta_id: Mapped[int] = mapped_column(Integer, ForeignKey("ventas.id"), index=True)
+    metodo: Mapped[str] = mapped_column(String(20))
+    valor: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    vuelto: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    ultimos_digitos: Mapped[str | None] = mapped_column(String(4))
+    referencia: Mapped[str | None] = mapped_column(String(100))
+    numero_aprobacion: Mapped[str | None] = mapped_column(String(12))

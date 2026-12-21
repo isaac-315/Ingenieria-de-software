@@ -45,6 +45,7 @@ class VentasClientesTest(unittest.TestCase):
         self.addCleanup(engine.dispose)
         self.addCleanup(app.dependency_overrides.pop, get_db)
         self.api = self.enterContext(TestClient(app))
+        self.api.auth = ("cajero@example.com", "clave-ficticia")
 
         self.url_clientes = "/api/clientes"
         self.url_ventas = "/api/ventas"
@@ -67,6 +68,7 @@ class VentasClientesTest(unittest.TestCase):
             "correo": "ana@example.com",
             "telefono": "0991234567",
             "direccion": "Av. Solano 123",
+            "consentimiento": True,
         }
 
     def verificar(self, respuesta, estado):
@@ -171,7 +173,7 @@ class VentasClientesTest(unittest.TestCase):
 
     def test_venta_atomica_descuento_stock_y_kardex(self):
         # Autenticación y permisos
-        self.verificar(self.api.get(self.url_ventas), 401)
+        self.verificar(self.api.get(self.url_ventas, auth=None), 401)
         self.verificar(self.api.get(self.url_ventas, auth=self.bodega), 403)
 
         cliente = self.verificar(

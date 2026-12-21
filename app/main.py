@@ -19,6 +19,10 @@ from app.domain.configuracion.reglas import ErrorConfiguracion
 from app.presentation.configuracion.rutas import router as configuracion_router
 from app.domain.reportes.reglas import ErrorReporte
 from app.presentation.reportes.rutas import router as reportes_router
+from app.presentation.configuracion.rutas_parametros import router as parametros_router
+from app.presentation.inventario.rutas_catalogo import router as catalogo_router
+from app.presentation.ventas.rutas_facturacion import router as facturacion_router
+from app.presentation.ventas.rutas_promociones import router as promociones_router
 
 
 app = FastAPI(
@@ -36,6 +40,10 @@ app.include_router(ventas_router)
 app.include_router(caja_router)
 app.include_router(configuracion_router)
 app.include_router(reportes_router)
+app.include_router(parametros_router)
+app.include_router(catalogo_router)
+app.include_router(promociones_router)
+app.include_router(facturacion_router)
 
 
 @app.exception_handler(ErrorCaja)

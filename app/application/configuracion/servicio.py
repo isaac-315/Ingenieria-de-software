@@ -1,3 +1,4 @@
+from app.application.configuracion.bitacora import registrar_evento
 from app.domain.configuracion.claves import hash_clave
 from app.domain.configuracion.reglas import ErrorConfiguracion
 from app.persistence.configuracion.models import PerfilModel, UsuarioModel
@@ -36,13 +37,19 @@ class ConfiguracionServicio:
     def consultar_usuario(self, usuario_id: int) -> UsuarioModel:
         return self._usuario(usuario_id)
 
-    def registrar_usuario(self, nombre: str, correo: str, clave: str, perfil_id: int) -> UsuarioModel:
+    def _auditar(self, solicitante_id, evento, usuario, anterior=None, nuevo=None) -> None:
+        registrar_evento(self.repo.db, solicitante_id, evento, "usuario", usuario.id, anterior, nuevo)
+
+    def registrar_usuario(
+        self, nombre: str, correo: str, clave: str, perfil_id: int, solicitante_id: int | None = None
+    ) -> UsuarioModel:
         self._validar_correo(correo)
         usuario = UsuarioModel(
             nombre=nombre, correo=correo, password_hash=hash_clave(clave),
             perfil=self._perfil(perfil_id), activo=True,
         )
         self.repo.guardar(usuario)
+        self._auditar(solicitante_id, "usuario_registrado", usuario, nuevo=usuario.perfil.nombre)
         return usuario
 
     def editar_usuario(
@@ -54,7 +61,11 @@ class ConfiguracionServicio:
             # Evita que el administrador pierda su propio acceso por error.
             if usuario.id == solicitante_id:
                 raise ErrorConfiguracion("No puede cambiar su propio perfil")
+            anterior = usuario.perfil.nombre
             usuario.perfil = self._perfil(perfil_id)
+            self._auditar(
+                solicitante_id, "usuario_perfil", usuario, anterior, usuario.perfil.nombre
+            )
         usuario.nombre = nombre
         usuario.correo = correo
         self.repo.guardar(usuario)
@@ -64,11 +75,13 @@ class ConfiguracionServicio:
         usuario = self._usuario(usuario_id, bloquear=True)
         if usuario.id == solicitante_id and not activo:
             raise ErrorConfiguracion("No puede desactivar su propio usuario")
+        self._auditar(solicitante_id, "usuario_estado", usuario, usuario.activo, activo)
         usuario.activo = activo
         self.repo.guardar(usuario)
         return usuario
 
-    def cambiar_clave(self, usuario_id: int, clave: str) -> None:
+    def cambiar_clave(self, usuario_id: int, clave: str, solicitante_id: int) -> None:
         usuario = self._usuario(usuario_id, bloquear=True)
         usuario.password_hash = hash_clave(clave)
+        self._auditar(solicitante_id, "usuario_clave", usuario)
         self.repo.guardar(usuario)

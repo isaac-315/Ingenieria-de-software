@@ -1,7 +1,9 @@
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.persistence.configuracion.models import PerfilModel, UsuarioModel
+from app.persistence.configuracion.models import (
+    BitacoraModel, ParametroModel, PerfilModel, UsuarioModel,
+)
 
 
 class ConfiguracionRepositorio:
@@ -34,6 +36,19 @@ class ConfiguracionRepositorio:
         consulta = select(UsuarioModel).order_by(UsuarioModel.id)
         if activo is not None:
             consulta = consulta.where(UsuarioModel.activo == activo)
+        return list(self.db.scalars(consulta.offset(desplazamiento).limit(limite)))
+
+    def buscar_parametro(self, clave: str) -> ParametroModel | None:
+        return self.db.get(ParametroModel, clave)
+
+    def bitacora(
+        self, evento: str | None, usuario_id: int | None, limite: int, desplazamiento: int
+    ) -> list[BitacoraModel]:
+        consulta = select(BitacoraModel).order_by(BitacoraModel.id.desc())
+        if evento is not None:
+            consulta = consulta.where(BitacoraModel.evento == evento)
+        if usuario_id is not None:
+            consulta = consulta.where(BitacoraModel.usuario_id == usuario_id)
         return list(self.db.scalars(consulta.offset(desplazamiento).limit(limite)))
 
     def guardar(self, *registros) -> None:

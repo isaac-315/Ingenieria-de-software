@@ -9,6 +9,7 @@ from app.domain.proveedores.pedido import EstadoPedido
 from app.integration.proveedores.pdf_pedido import generar_pdf
 from app.persistence.database import get_db
 from app.persistence.proveedores.repositorio_pedidos import PedidoRepositorio
+from app.presentation.inventario.acceso import autenticar
 from app.presentation.proveedores.esquemas_pedido import (
     CambioPedido, FacturaEntrada, HistorialSalida, PedidoEntrada, PedidoSalida, RecepcionEntrada,
 )
@@ -16,6 +17,7 @@ from app.presentation.proveedores.esquemas_pedido import (
 
 router = APIRouter(
     prefix="/api/pedidos-proveedor", tags=["Pedidos a proveedores"],
+    dependencies=[Depends(autenticar)],
     responses={
         404: {"description": "Proveedor, pedido o factura no encontrados"},
         409: {"description": "La operación contradice el estado o los datos del pedido"},

@@ -13,6 +13,8 @@ from app.persistence.inventario import models as inventario_models
 from app.persistence.clientes import models as clientes_models
 from app.persistence.ventas import models as ventas_models
 from app.persistence.caja import models as caja_models
+from app.persistence.ventas import comprobantes as comprobantes_models
+from app.persistence.ventas import promociones as promociones_models
 
 
 config = context.config

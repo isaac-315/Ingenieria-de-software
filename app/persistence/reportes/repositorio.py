@@ -5,8 +5,9 @@ from sqlalchemy.orm import Session
 
 from app.domain.ventas.reglas import EstadoVenta
 from app.persistence.caja.models import CierreCajaModel, SesionCajaModel
+from app.persistence.clientes.models import ClienteModel
 from app.persistence.inventario.models import Producto
-from app.persistence.ventas.models import DetalleVentaModel, VentaModel
+from app.persistence.ventas.models import DetalleVentaModel, PagoModel, VentaModel
 
 
 def _en_periodo(columna, desde: date, hasta: date):
@@ -22,21 +23,55 @@ class ReporteRepositorio:
     def __init__(self, db: Session):
         self.db = db
 
-    def ventas_por_metodo(self, desde: date, hasta: date):
+    def totales_ventas(self, desde: date, hasta: date):
         return self.db.execute(
             select(
-                VentaModel.metodo_pago,
                 func.count().label("cantidad"),
                 func.sum(VentaModel.subtotal).label("subtotal"),
+                func.sum(VentaModel.descuento).label("descuento"),
                 func.sum(VentaModel.iva).label("iva"),
                 func.sum(VentaModel.total).label("total"),
+            ).where(
+                VentaModel.estado == EstadoVenta.COMPLETADA,
+                *_en_periodo(VentaModel.fecha, desde, hasta),
             )
+        ).one()
+
+    def ventas_por_metodo(self, desde: date, hasta: date):
+        """Se calcula con los pagos porque una venta puede combinar varios métodos."""
+        return self.db.execute(
+            select(
+                PagoModel.metodo.label("metodo_pago"),
+                func.count().label("pagos"),
+                func.sum(PagoModel.valor).label("total"),
+            )
+            .join(VentaModel, VentaModel.id == PagoModel.venta_id)
             .where(
                 VentaModel.estado == EstadoVenta.COMPLETADA,
                 *_en_periodo(VentaModel.fecha, desde, hasta),
             )
-            .group_by(VentaModel.metodo_pago)
-            .order_by(VentaModel.metodo_pago)
+            .group_by(PagoModel.metodo)
+            .order_by(PagoModel.metodo)
+        ).all()
+
+    def mejores_clientes(self, desde: date, hasta: date, limite: int):
+        total = func.sum(VentaModel.total)
+        totales = (
+            select(VentaModel.cliente_id, func.count().label("compras"), total.label("total"))
+            .where(
+                VentaModel.cliente_id.is_not(None),
+                VentaModel.estado == EstadoVenta.COMPLETADA,
+                *_en_periodo(VentaModel.fecha, desde, hasta),
+            )
+            .group_by(VentaModel.cliente_id)
+            .order_by(total.desc(), VentaModel.cliente_id)
+            .limit(limite)
+            .subquery()
+        )
+        return self.db.execute(
+            select(totales.c.cliente_id, ClienteModel.nombres, totales.c.compras, totales.c.total)
+            .join(ClienteModel, ClienteModel.id == totales.c.cliente_id)
+            .order_by(totales.c.total.desc(), totales.c.cliente_id)
         ).all()
 
     def contar_anuladas(self, desde: date, hasta: date) -> int:
@@ -50,7 +85,10 @@ class ReporteRepositorio:
     def ventas(self, desde: date, hasta: date) -> list[VentaModel]:
         return list(self.db.scalars(
             select(VentaModel)
-            .where(*_en_periodo(VentaModel.fecha, desde, hasta))
+            .where(
+                VentaModel.estado.in_((EstadoVenta.COMPLETADA, EstadoVenta.ANULADA)),
+                *_en_periodo(VentaModel.fecha, desde, hasta),
+            )
             .order_by(VentaModel.fecha, VentaModel.id)
         ))
 

@@ -1,6 +1,7 @@
 from datetime import date
 from decimal import Decimal
 
+from app.application.configuracion.bitacora import registrar_evento
 from app.domain.reportes.reglas import validar_periodo
 from app.domain.ventas.reglas import redondear_dinero
 from app.integration.reportes.exportador_csv import generar_csv
@@ -16,29 +17,41 @@ class ReporteServicio:
 
     def resumen_ventas(self, desde: date, hasta: date) -> dict:
         validar_periodo(desde, hasta)
-        metodos = self.repo.ventas_por_metodo(desde, hasta)
-        cantidad = sum(m.cantidad for m in metodos)
-        total = sum((m.total for m in metodos), CERO)
+        totales = self.repo.totales_ventas(desde, hasta)
+        total = totales.total or CERO
         return {
             "desde": desde,
             "hasta": hasta,
-            "cantidad": cantidad,
+            "cantidad": totales.cantidad,
             "anuladas": self.repo.contar_anuladas(desde, hasta),
-            "subtotal": sum((m.subtotal for m in metodos), CERO),
-            "iva": sum((m.iva for m in metodos), CERO),
+            "subtotal": totales.subtotal or CERO,
+            "descuento": totales.descuento or CERO,
+            "iva": totales.iva or CERO,
             "total": total,
-            "ticket_promedio": redondear_dinero(total / cantidad) if cantidad else CERO,
-            "por_metodo_pago": metodos,
+            "ticket_promedio": (
+                redondear_dinero(total / totales.cantidad) if totales.cantidad else CERO
+            ),
+            "por_metodo_pago": self.repo.ventas_por_metodo(desde, hasta),
         }
 
-    def exportar_ventas(self, desde: date, hasta: date) -> bytes:
+    def mejores_clientes(self, desde: date, hasta: date, limite: int, usuario_id: int):
         validar_periodo(desde, hasta)
+        registrar_evento(
+            self.repo.db, usuario_id, "reporte_clientes", "reporte", nuevo=f"{desde} a {hasta}"
+        )
+        return self.repo.mejores_clientes(desde, hasta, limite)
+
+    def exportar_ventas(self, desde: date, hasta: date, usuario_id: int) -> bytes:
+        validar_periodo(desde, hasta)
+        registrar_evento(
+            self.repo.db, usuario_id, "ventas_exportadas", "reporte", nuevo=f"{desde} a {hasta}"
+        )
         return generar_csv(
             ("comprobante", "fecha", "estado", "metodo_pago", "cliente_id", "usuario_id",
-             "subtotal", "iva", "total"),
+             "subtotal", "descuento", "iva", "total"),
             (
                 (v.numero_comprobante, v.fecha.isoformat(), v.estado, v.metodo_pago, v.cliente_id,
-                 v.usuario_id, v.subtotal, v.iva, v.total)
+                 v.usuario_id, v.subtotal, v.descuento, v.iva, v.total)
                 for v in self.repo.ventas(desde, hasta)
             ),
         )

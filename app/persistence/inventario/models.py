@@ -7,6 +7,14 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.persistence.database import Base
 
 
+class Categoria(Base):
+    __tablename__ = "categorias"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    nombre: Mapped[str] = mapped_column(String(80), unique=True)
+    descripcion: Mapped[str] = mapped_column(String(200))
+
+
 class Producto(Base):
     __tablename__ = "productos"
 
@@ -21,6 +29,10 @@ class Producto(Base):
     costo: Mapped[Decimal] = mapped_column(Numeric(18,6))
     stock: Mapped[Decimal] = mapped_column(Numeric(15,3))
     minimo: Mapped[Decimal] = mapped_column(Numeric(15,3))
+    tarifa_iva: Mapped[Decimal] = mapped_column(Numeric(5, 2))
+    activo: Mapped[bool] = mapped_column(Boolean, default=True)
+    categoria_id: Mapped[int | None] = mapped_column(ForeignKey("categorias.id"), index=True)
+    proveedor_id: Mapped[int | None] = mapped_column(ForeignKey("proveedores.id"), index=True)
 
 
 class Movimiento(Base):

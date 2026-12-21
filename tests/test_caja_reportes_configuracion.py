@@ -217,7 +217,7 @@ class ReportesTest(BaseApi):
         self.vender(producto, "2", numero_comprobante="=1+1")
         self.vender(producto, "1", "tarjeta")
         anulada = self.vender(producto, "3")
-        self.pedir("PATCH", f"/api/ventas/{anulada['id']}/anular", 200)
+        self.pedir("PATCH", f"/api/ventas/{anulada['id']}/anular", 200, self.admin)
 
         resumen = self.pedir("GET", "/api/reportes/ventas", 200, self.admin, params=self.periodo)
         self.assertEqual((resumen["cantidad"], resumen["anuladas"]), (2, 1))

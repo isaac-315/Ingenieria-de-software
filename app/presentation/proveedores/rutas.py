@@ -7,10 +7,13 @@ from app.application.proveedores.servicio import ProveedorServicio
 from app.domain.proveedores.proveedor import DatosProveedor
 from app.persistence.database import get_db
 from app.persistence.proveedores.repositorio import ProveedorRepositorio
+from app.presentation.inventario.acceso import autenticar
 from app.presentation.proveedores.esquemas import EstadoProveedor, ProveedorEntrada, ProveedorSalida
 
 
-router = APIRouter(prefix="/api/proveedores", tags=["Proveedores"])
+router = APIRouter(
+    prefix="/api/proveedores", tags=["Proveedores"], dependencies=[Depends(autenticar)]
+)
 NO_ENCONTRADO = {404: {"description": "Proveedor no encontrado"}}
 RUC_DUPLICADO = {409: {"description": "RUC ya registrado"}}
 

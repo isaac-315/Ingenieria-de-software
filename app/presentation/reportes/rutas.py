@@ -5,18 +5,22 @@ from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from app.application.reportes.servicio import ReporteServicio
+from app.domain.reportes.reglas import ErrorReporte
 from app.persistence.database import get_db
 from app.persistence.reportes.repositorio import ReporteRepositorio
 from app.presentation.inventario.acceso import requerir_perfiles
 from app.presentation.reportes.esquemas import (
-    CierreReporte, InventarioValorizado, ProductoVendido, ResumenVentas,
+    CierreReporte, ClienteReporte, InventarioValorizado, ProductoVendido, ResumenVentas,
 )
+from app.presentation.transaccion import ejecutar
 
 
+administrador = requerir_perfiles("Administrador")
+AUDITORIA = ErrorReporte("No se pudo registrar la consulta en la bitácora", 409)
 router = APIRouter(
     prefix="/api/reportes",
     tags=["Reportes"],
-    dependencies=[Depends(requerir_perfiles("Administrador"))],
+    dependencies=[Depends(administrador)],
 )
 
 
@@ -39,9 +43,14 @@ def resumen_ventas(desde: date, hasta: date, servicio: Servicio):
     "/ventas/csv", response_class=Response, summary="Exportar las ventas del período a CSV",
     responses={200: {"content": {"text/csv": {}}}},
 )
-def exportar_ventas(desde: date, hasta: date, servicio: Servicio):
+def exportar_ventas(
+    desde: date, hasta: date, servicio: Servicio, usuario=Depends(administrador)
+):
+    contenido = ejecutar(
+        servicio.repo.db, lambda: servicio.exportar_ventas(desde, hasta, usuario.id), AUDITORIA
+    )
     return Response(
-        servicio.exportar_ventas(desde, hasta),
+        contenido,
         media_type="text/csv",
         headers={"Content-Disposition": f'attachment; filename="ventas_{desde}_{hasta}.csv"'},
     )
@@ -56,6 +65,20 @@ def productos_mas_vendidos(
     limite: Annotated[int, Query(ge=1, le=100)] = 10,
 ):
     return servicio.productos_mas_vendidos(desde, hasta, limite)
+
+
+@router.get(
+    "/clientes", response_model=list[ClienteReporte], summary="Clientes con más compras",
+    description="La consulta queda en la bitácora porque muestra datos personales.",
+)
+def mejores_clientes(
+    desde: date, hasta: date, servicio: Servicio, usuario=Depends(administrador),
+    limite: Annotated[int, Query(ge=1, le=100)] = 10,
+):
+    return ejecutar(
+        servicio.repo.db,
+        lambda: servicio.mejores_clientes(desde, hasta, limite, usuario.id), AUDITORIA,
+    )
 
 
 @router.get(

@@ -1,13 +1,15 @@
 from datetime import UTC, datetime
 from decimal import Decimal
 
+from app.application.configuracion.bitacora import registrar_evento
+from app.application.configuracion.parametros import ParametroServicio
 from app.domain.caja.reglas import (
     EFECTIVO, SALIDAS, ErrorCaja, EstadoSesion, TipoMovimiento, calcular_conteo,
     calcular_efectivo_esperado, es_efectivo, requiere_autorizacion,
 )
 from app.persistence.caja.models import CierreCajaModel, MovimientoCajaModel, SesionCajaModel
 from app.persistence.caja.repositorio import CajaRepositorio
-from app.persistence.database import settings
+from app.persistence.configuracion.repositorio import ConfiguracionRepositorio
 
 
 class CajaServicio:
@@ -83,13 +85,14 @@ class CajaServicio:
             raise ErrorCaja("La caja está en arqueo y no admite ventas")
         return sesion
 
-    def registrar_venta(self, sesion: SesionCajaModel, venta) -> MovimientoCajaModel:
-        return self._mover(
-            sesion, TipoMovimiento.VENTA, venta.metodo_pago, venta.total,
-            venta.usuario_id, venta.numero_comprobante, venta.id,
-        )
+    def registrar_venta(self, sesion: SesionCajaModel, venta) -> None:
+        for pago in venta.pagos:
+            self._mover(
+                sesion, TipoMovimiento.VENTA, pago.metodo, pago.valor,
+                venta.usuario_id, venta.numero_comprobante, venta.id,
+            )
 
-    def registrar_anulacion(self, venta, usuario_id: int) -> MovimientoCajaModel | None:
+    def registrar_anulacion(self, venta, usuario_id: int) -> None:
         """El dinero sale de la caja de la venta o, si ya cerró, de la caja de quien anula."""
         sesion = None
         if venta.sesion_caja_id is not None:
@@ -97,18 +100,21 @@ class CajaServicio:
         if sesion is None or sesion.estado != EstadoSesion.ABIERTA:
             sesion = self.repo.en_uso(usuario_id, bloquear=True)
         if sesion is None or sesion.estado != EstadoSesion.ABIERTA:
-            if es_efectivo(venta.metodo_pago):
+            if any(es_efectivo(pago.metodo) for pago in venta.pagos):
                 raise ErrorCaja("Debe abrir una sesión de caja para devolver el efectivo")
-            return None
-        return self._mover(
-            sesion, TipoMovimiento.ANULACION, venta.metodo_pago, venta.total,
-            usuario_id, venta.numero_comprobante, venta.id,
-        )
+            return
+        for pago in venta.pagos:
+            self._mover(
+                sesion, TipoMovimiento.ANULACION, pago.metodo, pago.valor,
+                usuario_id, venta.numero_comprobante, venta.id,
+            )
 
     def iniciar_arqueo(self, sesion_id, usuario_id, administrador) -> SesionCajaModel:
         sesion = self.consultar(sesion_id, usuario_id, administrador, bloquear=True)
         if sesion.estado != EstadoSesion.ABIERTA:
             raise ErrorCaja("Solo una sesión abierta puede pasar a arqueo")
+        if self.repo.ventas_en_espera(sesion.id):
+            raise ErrorCaja("Cobre o cancele las ventas en espera antes del arqueo")
         sesion.estado = EstadoSesion.EN_ARQUEO
         self.repo.guardar(sesion)
         return sesion
@@ -120,7 +126,8 @@ class CajaServicio:
         contado = calcular_conteo(conteo)
         esperado = self._efectivo(sesion)
         diferencia = contado - esperado
-        excede = requiere_autorizacion(diferencia, settings.CAJA_UMBRAL_DIFERENCIA)
+        parametros = ParametroServicio(ConfiguracionRepositorio(self.repo.db))
+        excede = requiere_autorizacion(diferencia, parametros.decimal("caja_umbral_diferencia"))
         if excede and not observacion:
             raise ErrorCaja("La diferencia supera el umbral: ingrese una observación", 422)
         cierre = CierreCajaModel(
@@ -140,4 +147,8 @@ class CajaServicio:
         sesion.cierre.autorizador_id = administrador_id
         sesion.cierre.autorizacion = datetime.now(UTC)
         self.repo.guardar(sesion)
+        registrar_evento(
+            self.repo.db, administrador_id, "cierre_autorizado", "sesion_caja", sesion.id,
+            nuevo=sesion.cierre.diferencia,
+        )
         return sesion.cierre

@@ -2,12 +2,25 @@ from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, PositiveInt, StringConstraints, model_validator
+from pydantic import (
+    AfterValidator, BaseModel, Field, PositiveInt, StringConstraints, model_validator,
+)
+
+from app.domain.configuracion.parametros import TARIFAS_IVA
 
 
 Texto = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 Cantidad = Annotated[Decimal, Field(gt=0, max_digits=15, decimal_places=3)]
 Dinero = Annotated[Decimal, Field(ge=0, max_digits=14, decimal_places=2)]
+
+
+def validar_tarifa(valor: Decimal) -> Decimal:
+    if valor not in TARIFAS_IVA:
+        raise ValueError("La tarifa de IVA no existe en el catálogo del SRI")
+    return valor
+
+
+TarifaIva = Annotated[Decimal, AfterValidator(validar_tarifa)]
 
 
 class ProductoEntrada(BaseModel):
@@ -19,6 +32,9 @@ class ProductoEntrada(BaseModel):
     perecible: bool = False
     precio: Dinero
     minimo: Decimal = Field(ge=0, max_digits=15, decimal_places=3)
+    tarifa_iva: TarifaIva | None = Field(default=None, description="Por defecto, el IVA general")
+    categoria_id: PositiveInt | None = None
+    proveedor_id: PositiveInt | None = Field(default=None, description="Proveedor principal")
 
     @model_validator(mode="after")
     def validar_barras(self):

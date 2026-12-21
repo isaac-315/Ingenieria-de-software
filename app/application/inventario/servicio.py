@@ -3,9 +3,13 @@ from decimal import Decimal
 
 from sqlalchemy import select
 
+from app.application.configuracion.parametros import ParametroServicio
+from app.application.inventario.catalogo import CatalogoServicio
 from app.domain.inventario.reglas import ErrorInventario, costo_promedio, nuevo_stock
 from app.domain.proveedores.pedido import EstadoPedido
+from app.persistence.configuracion.repositorio import ConfiguracionRepositorio
 from app.persistence.database import settings
+from app.persistence.inventario.catalogo import CatalogoRepositorio
 from app.persistence.inventario.models import Alerta, Lote, Movimiento, Precio, Producto, Recepcion
 from app.persistence.proveedores.models import ProveedorModel
 from app.persistence.proveedores.repositorio_pedidos import PedidoRepositorio
@@ -17,6 +21,12 @@ class InventarioServicio:
         self.db = repositorio.db
 
     def crear_producto(self, datos):
+        CatalogoServicio(CatalogoRepositorio(self.db)).validar_relaciones(
+            datos["categoria_id"], datos["proveedor_id"]
+        )
+        if datos["tarifa_iva"] is None:
+            parametros = ParametroServicio(ConfiguracionRepositorio(self.db))
+            datos["tarifa_iva"] = parametros.decimal("iva_general")
         formato = datos.pop("formato")
         codigo_barras = datos.pop("codigo_barras")
         codigo_barras = codigo_barras or f"SIGEM-{datos['codigo']}"

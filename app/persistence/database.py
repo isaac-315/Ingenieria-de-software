@@ -1,8 +1,7 @@
 
-from decimal import Decimal
-
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, DeclarativeBase
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -10,7 +9,7 @@ class Settings(BaseSettings):
     DATABASE_URL: str
     INVENTARIO_PERMITIR_VENTA_SIN_STOCK: bool = False
     INVENTARIO_DIAS_ALERTA_CADUCIDAD: int = 30
-    CAJA_UMBRAL_DIFERENCIA: Decimal = Decimal("1.00")
+    CLAVE_DATOS_PERSONALES: SecretStr
 
     model_config = SettingsConfigDict(
         env_file=".env",

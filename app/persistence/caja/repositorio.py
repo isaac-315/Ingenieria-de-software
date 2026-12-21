@@ -1,8 +1,10 @@
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.domain.caja.reglas import EstadoSesion
+from app.domain.ventas.reglas import EstadoVenta
 from app.persistence.caja.models import MovimientoCajaModel, SesionCajaModel
+from app.persistence.ventas.models import VentaModel
 
 
 class CajaRepositorio:
@@ -42,6 +44,13 @@ class CajaRepositorio:
     def movimientos(self, sesion_id: int) -> list[MovimientoCajaModel]:
         consulta = select(MovimientoCajaModel).where(MovimientoCajaModel.sesion_id == sesion_id)
         return list(self.db.scalars(consulta.order_by(MovimientoCajaModel.id)))
+
+    def ventas_en_espera(self, sesion_id: int) -> int:
+        return self.db.scalar(
+            select(func.count()).select_from(VentaModel).where(
+                VentaModel.sesion_caja_id == sesion_id, VentaModel.estado == EstadoVenta.EN_ESPERA
+            )
+        )
 
     def guardar(self, *registros) -> None:
         self.db.add_all(registros)

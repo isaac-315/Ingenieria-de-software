@@ -47,8 +47,10 @@ def listar_perfiles(db: DB):
     "/usuarios", response_model=UsuarioSalida, status_code=201,
     responses={**NO_ENCONTRADO, **CONFLICTO}, summary="Registrar usuario",
 )
-def registrar_usuario(entrada: UsuarioEntrada, db: DB):
-    return escribir(db, lambda servicio: servicio.registrar_usuario(**entrada.valores()))
+def registrar_usuario(entrada: UsuarioEntrada, db: DB, solicitante=Depends(autenticar_admin)):
+    return escribir(db, lambda servicio: servicio.registrar_usuario(
+        **entrada.valores(), solicitante_id=solicitante.id,
+    ))
 
 
 @router.get("/usuarios", response_model=list[UsuarioSalida], summary="Listar usuarios")
@@ -98,7 +100,9 @@ def cambiar_estado(
     "/usuarios/{usuario_id}/clave", status_code=204,
     responses=NO_ENCONTRADO, summary="Restablecer la clave de un usuario",
 )
-def cambiar_clave(usuario_id: int, entrada: ClaveEntrada, db: DB):
+def cambiar_clave(
+    usuario_id: int, entrada: ClaveEntrada, db: DB, solicitante=Depends(autenticar_admin)
+):
     escribir(db, lambda servicio: servicio.cambiar_clave(
-        usuario_id, entrada.clave.get_secret_value(),
+        usuario_id, entrada.clave.get_secret_value(), solicitante.id,
     ))

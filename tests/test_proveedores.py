@@ -39,6 +39,7 @@ class ProveedoresTest(unittest.TestCase):
         self.addCleanup(engine.dispose)
         self.addCleanup(app.dependency_overrides.pop, get_db)
         self.api = self.enterContext(TestClient(app))
+        self.api.auth = ("bodega@example.com", "clave-ficticia")
         self.url = "/api/proveedores"
         self.datos = {
             "razon_social": "Distribuidora ficticia",
@@ -142,7 +143,7 @@ class ProveedoresTest(unittest.TestCase):
         inventario = "/api/inventario"
         auth = ("bodega@example.com", "clave-ficticia")
         admin = ("admin@example.com", "clave-ficticia")
-        self.verificar(self.api.get(f"{inventario}/stock"), 401)
+        self.verificar(self.api.get(f"{inventario}/stock", auth=None), 401)
         producto = self.verificar(self.api.post(f"{inventario}/productos", auth=auth, json={
             "codigo": "ARROZ-01", "descripcion": "Arroz", "unidad": "kg",
             "precio": "3.00", "minimo": 2, "perecible": True,

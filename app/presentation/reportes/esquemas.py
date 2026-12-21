@@ -12,9 +12,14 @@ class Fila(BaseModel):
 
 class VentasPorMetodo(Fila):
     metodo_pago: str
-    cantidad: int
-    subtotal: Decimal
-    iva: Decimal
+    pagos: int
+    total: Decimal
+
+
+class ClienteReporte(Fila):
+    cliente_id: int
+    nombres: str
+    compras: int
     total: Decimal
 
 
@@ -24,6 +29,7 @@ class ResumenVentas(BaseModel):
     cantidad: int
     anuladas: int
     subtotal: Decimal
+    descuento: Decimal
     iva: Decimal
     total: Decimal
     ticket_promedio: Decimal
